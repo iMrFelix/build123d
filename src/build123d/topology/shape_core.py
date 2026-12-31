@@ -694,9 +694,11 @@ class Shape(NodeMixin, Generic[TOPODS]):
         """
         if self.is_empty:
             return True
-        chk = BRepCheck_Analyzer(self.wrapped)
-        chk.SetParallel(True)
-        return chk.IsValid()
+        # The constructor runs the whole check, so that is where to ask for it
+        # to be done in parallel
+        return BRepCheck_Analyzer(
+            self.wrapped, GeomControls=True, theIsParallel=True
+        ).IsValid()
 
     @property
     def global_location(self) -> Location:

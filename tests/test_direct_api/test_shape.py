@@ -35,6 +35,7 @@ from unittest.mock import PropertyMock, patch
 
 import numpy as np
 from nanocct.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
+from nanocct.BRepCheck import BRepCheck_Analyzer
 from anytree import PreOrderIter
 from build123d.build_enums import CenterOf, GeomType, Keep, Transition
 from build123d.geometry import (
@@ -398,6 +399,16 @@ class TestShape(unittest.TestCase):
             box.fillet(0.75, box.edges())
             # invalid_object = box.fillet(0.75, box.edges())
             # invalid_object.max_fillet(invalid_object.edges())
+
+    def test_is_valid_checks_in_parallel(self):
+        """The kernel's analyzer does its work as it is made, so that is when it
+        has to be told to work in parallel"""
+        with patch(
+            "build123d.topology.shape_core.BRepCheck_Analyzer", wraps=BRepCheck_Analyzer
+        ) as analyzer:
+            self.assertTrue(Box(1, 1, 1).is_valid)
+        analyzer.assert_called_once()
+        self.assertTrue(analyzer.call_args.kwargs["theIsParallel"])
 
     @patch.object(Shape, "is_valid", new_callable=PropertyMock, return_value=False)
     def test_max_fillet_invalid_shape_raises_error(self, mock_is_valid):
