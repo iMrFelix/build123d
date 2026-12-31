@@ -357,7 +357,8 @@ def export_gltf(
         unit (Unit, optional): shape units. Defaults to Unit.MM.
         binary (bool, optional): output format. Defaults to False.
         linear_deflection (float, optional): A linear deflection setting which limits
-            the distance between a curve and its tessellation. Setting this value too
+            the distance between a curve and its tessellation, relative to the size of
+            each edge: the larger the edge, the larger the distance. Setting this value too
             low will result in large meshes that can consume computing resources. Setting
             the value too high can result in meshes with a level of detail that is too
             low. The default is a good starting point for a range of cases.
@@ -542,7 +543,8 @@ def export_stl(
         to_export (Shape): object or assembly
         file_path (Union[PathLike, str, bytes]): The path and file name to write the STL output to.
         tolerance (float, optional): A linear deflection setting which limits the distance
-            between a curve and its tessellation. Setting this value too low will result in
+            between a curve and its tessellation, relative to the size of each edge: the
+            larger the edge, the larger the distance. Setting this value too low will result in
             large meshes that can consume computing resources. Setting the value too high can
             result in meshes with a level of detail that is too low. The default is a good
             starting point for a range of cases. Defaults to 1e-3.
