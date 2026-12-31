@@ -1,7 +1,9 @@
 # write me the test for testing the persistence module with unittest
 
 import copy
+import struct
 import unittest
+from math import sqrt
 from build123d.persistence import (
     serialize_shape,
     deserialize_shape,
@@ -68,6 +70,36 @@ class TestPersistence(unittest.TestCase):
         self.assertAlmostEqual(
             retrived_transfo.GetRotation().W(), transfo.GetRotation().W()
         )
+
+    def test_serialize_location_keeps_double_precision(self):
+        for location in (
+            Location((1000.1, 0.3, -0.7), (10, 20, 30)),
+            Location((123456.789, 0, 0), (0.001, 0, 90)),
+        ):
+            with self.subTest(location):
+                retrieved = pickle.loads(pickle.dumps(location))
+                self.assertEqual(tuple(retrieved.position), tuple(location.position))
+                self.assertEqual(retrieved, location)
+
+        part = Box(1, 1, 1)
+        RigidJoint("joint", part, Location((1000.1, 0.3, -0.7)))
+        retrieved_part = pickle.loads(pickle.dumps(part))
+        self.assertEqual(
+            retrieved_part.joints["joint"].location, part.joints["joint"].location
+        )
+
+    def test_single_precision_reader_refuses_location(self):
+        # version 0.15.0 and before would misread it if they could read it
+        buffer = serialize_location(Location((1000.1, 0.3, -0.7)).wrapped)
+        with self.assertRaises(struct.error):
+            struct.iter_unpack("f", buffer)
+
+    def test_deserialize_single_precision_location(self):
+        # as written by version 0.15.0 and before: x, y, z and the quaternion
+        buffer = struct.pack("7f", 10.5, -5, 0.25, 0, 0, sqrt(0.5), sqrt(0.5))
+        retrieved = Location(deserialize_location(buffer))
+        self.assertAlmostEqual(retrieved.position, (10.5, -5, 0.25), 5)
+        self.assertAlmostEqual(retrieved.orientation, (0, 0, 90), 4)
 
     def test_serialize_obj(self):
         # The pickle test tests the serialization of toplevel objects (OCCT Shapes and OCCT Locs are also tested this way)

@@ -74,41 +74,31 @@ def serialize_location(location: TopLoc_Location) -> bytearray:
     transform = location.Transformation()
     translation = transform.TranslationPart()
     rotation = transform.GetRotation()
-    # convert floats in bytes
-    translation_bytes = bytearray()
-    for i in range(1, 4):
-        translation_bytes.extend(struct.pack("f", translation.Coord(i)))
-    rotation_bytes = bytearray()
-    rotation_bytes.extend(struct.pack("f", rotation.X()))
-    rotation_bytes.extend(struct.pack("f", rotation.Y()))
-    rotation_bytes.extend(struct.pack("f", rotation.Z()))
-    rotation_bytes.extend(struct.pack("f", rotation.W()))
-
-    buffer = bytearray()
-    buffer.extend(translation_bytes)
-    buffer.extend(rotation_bytes)
-    return buffer
+    # In double precision, which is what the kernel computes with. The byte at the
+    # end is for version 0.15.0 and earlier, which read single precision: they
+    # refuse data of this length, where they would misread the numbers alone.
+    return bytearray(
+        struct.pack(
+            "7dB",
+            *(translation.Coord(i) for i in range(1, 4)),
+            rotation.X(),
+            rotation.Y(),
+            rotation.Z(),
+            rotation.W(),
+            1,
+        )
+    )
 
 
 def deserialize_location(buffer: bytes) -> TopLoc_Location:
     """
     This does the opposite as serialize, it construct a TopLoc_Location from bytes.
     """
-    # Makes 4 bytes chunks (floats are 4 bytes long)
-    chunks = iter(struct.iter_unpack("f", buffer))
-    translation = gp_Vec(
-        next(chunks)[0],
-        next(chunks)[0],
-        next(chunks)[0],
-    )
-
-    # Read the rotation bytes
-    rotation = gp_Quaternion(
-        next(chunks)[0],
-        next(chunks)[0],
-        next(chunks)[0],
-        next(chunks)[0],
-    )
+    # Up to version 0.15.0 the seven numbers were written in single precision
+    single_precision = len(buffer) == struct.calcsize("7f")
+    numbers = struct.unpack("7f" if single_precision else "7dB", buffer)
+    translation = gp_Vec(*numbers[:3])
+    rotation = gp_Quaternion(*numbers[3:7])
 
     # Create the TopLoc_Location object
     transform = gp_Trsf()
